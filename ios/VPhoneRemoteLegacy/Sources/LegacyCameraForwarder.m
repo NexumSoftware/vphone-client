@@ -1,4 +1,5 @@
 #import "LegacyCameraForwarder.h"
+#import <UIKit/UIKit.h>
 #import <CoreImage/CoreImage.h>
 #import <CoreVideo/CoreVideo.h>
 
