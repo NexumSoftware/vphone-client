@@ -1,0 +1,30 @@
+name: VPhoneRemoteLegacy
+options:
+  bundleIdPrefix: com.vphone.legacy
+  deploymentTarget:
+    iOS: "7.1"
+settings:
+  base:
+    CLANG_ENABLE_OBJC_ARC: YES
+    IPHONEOS_DEPLOYMENT_TARGET: "7.1"
+targets:
+  VPhoneRemoteLegacy:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: VPhone Remote
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vphone.legacy.remote
+        TARGETED_DEVICE_FAMILY: "1"
+        SDKROOT: iphoneos
