@@ -28,4 +28,6 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vphone.legacy.remote
         TARGETED_DEVICE_FAMILY: "1"
+        ARCHS: armv7
+        ONLY_ACTIVE_ARCH: YES
         SDKROOT: iphoneos
