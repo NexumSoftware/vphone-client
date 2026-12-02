@@ -1,0 +1,25 @@
+name: Legacy bridge typecheck
+
+on:
+  push:
+    paths:
+      - "bridge/**"
+      - ".github/workflows/legacy-bridge.yml"
+  pull_request:
+    paths:
+      - "bridge/**"
+      - ".github/workflows/legacy-bridge.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bridge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run build
