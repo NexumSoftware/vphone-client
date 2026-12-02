@@ -28,10 +28,12 @@ application source. Open the cloned repository folder in Visual Studio Code.
 The VS Code tasks in `.vscode/tasks.json` run setup/build steps from the
 Command Palette, so you do not need to type commands into the macOS Terminal:
 
-1. Open **Terminal → Run Task…** in VS Code (this opens VS Code's task runner,
-   not the macOS Terminal app).
-2. Select **Bridge: install dependencies** once.
-3. Select **Bridge: run legacy bridge** whenever you want the bridge running.
+1. Open the VS Code Command Palette (**View → Command Palette**).
+2. Choose **Tasks: Run Task**.
+3. Select **Bridge: install dependencies** once.
+4. Repeat **Tasks: Run Task** and select **Bridge: run legacy bridge** whenever
+you want the bridge running. Leave that task active; you do not need to type
+or paste shell commands.
    Keep that task active.
 
 If VS Code does not show the tasks, use **Tasks: Run Task** from the Command
@@ -80,6 +82,13 @@ passes the command through unchanged.
 6. Verify that the guest reacts as a simultaneous gesture, not as two
    independent taps.
 
+For a bridge-level check without touching the iPhone UI, open
+`tests/legacy-ios7.http` in VS Code with the REST Client extension installed.
+Replace the host IP and token at the top, then use **Send Request** above the
+three Multi-touch requests in order (down, move, up). A successful response
+shows that the bridge reached a host that recognizes `multiTouch`; the guest
+screen should also react to the pinch test.
+
 If single-finger works but two-finger gestures do not, the likely boundary is
 the guest's active touch-injection mode/capability. The host source chooses
 between its Virtualization multi-touch path and guest-HID path based on VM
@@ -124,20 +133,10 @@ func setLANSource(frameURL: URL, token: String) {
    `addLANCameraSourceItems(to: menu)`
 
    The new menu integration file adds front/back menu actions and asks for
-   the Mac LAN address and bridge token.
-
-```swift
-cameraServer?.setLANSource(
-    frameURL: URL(string:
-        "http://<MAC-LAN-IP>:8788/legacy/camera/latest?camera=back")!,
-    token: "<BRIDGE-TOKEN>"
-)
-```
-
-The host Camera menu then has **Source: iPhone Back Camera…** and
-**Source: iPhone Front Camera…** actions. Select one, enter the Mac LAN IP and
-token, then click **Start Streaming** to send frames over guest vsock port
-1338.
+   the Mac LAN address and bridge token. The resulting Camera menu has
+   **Source: iPhone Back Camera…** and **Source: iPhone Front Camera…**.
+   Select one, enter the Mac LAN IP and token, then click **Start Streaming**
+to send frames over guest vsock port 1338.
 
 6. Build/install the updated host app using the host build process described
    in `host/README.md`. The VS Code tasks include **Host: setup build tools**
