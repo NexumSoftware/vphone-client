@@ -1,40 +1,52 @@
 # VPhone Remote — iOS 7 legacy client
 
-This is a separate Objective-C/UIKit target for older devices such as iPhone 4
-running iOS 7.1.2. It does not replace the modern SwiftUI/iOS 17 target.
+Separate Objective-C/UIKit target for iPhone 4 / iOS 7.1.2. It does not
+replace the modern SwiftUI target.
 
-## Current compatibility path
+## Implemented in this repository
 
-The legacy app uses Foundation's `NSURLConnection` and a small authenticated
-HTTP API exposed by the bridge on TCP port **8788** (configurable with
-`legacyHttpPort` in `~/.vphone-bridge/config.json`). It polls JPEG snapshots
-and sends tap/drag commands. Configure the Mac's LAN IPv4 address, HTTP port,
-and bridge token in the app. The bridge token is printed when the bridge starts
-and is also stored in its local config file.
+- Configurable Mac LAN IPv4 address, HTTP port, and bridge token.
+- Authenticated HTTP bridge API on TCP 8788 (configurable with
+  `legacyHttpPort` in `~/.vphone-bridge/config.json`).
+- Periodic JPEG screen refresh and reconnect polling.
+- Tap/drag touch event capture, including simultaneous touch IDs in the client.
+- Home, Power, Volume Down, and Volume Up controls.
+- Commands are sent through the bridge to the existing VM Unix socket.
 
-The bridge still talks to the existing VM Unix socket, so the pinned host
-submodule must already support the existing `screenshot`, `tap`, and `touch`
-commands. This implementation changes only this repository; it does not modify
-the submodule repository.
+## Current transport and host limitations
+
+The legacy screen is still JPEG polling, **not H.264 live video**. The existing
+host-side encoder in the pinned `host/vphone-cli` submodule currently emits
+HEVC. An iPhone 4 client needs a host H.264 encoder plus a matching H.264
+decoder/packet path. The parent repository's bridge cannot change the codec
+inside that separate host executable.
+
+The client now captures multiple simultaneous touches, but the pinned host
+control socket must implement a matching `multiTouch` command before those
+events can be injected into the guest. Single-finger tap/drag requires the
+corresponding host commands.
+
+The iOS app can access its cameras using AVFoundation, but camera forwarding
+is not complete: the host VM camera server currently accepts frames from its
+own producer over guest vsock. A LAN camera-ingest endpoint and a host-side
+producer that feeds those frames into the VM camera server are still needed.
+This requires changing the host executable or bringing its relevant source
+into this repository; the submodule itself has not been modified.
+
+Home/Power/Volume buttons are sent using the host's existing `key` command
+(`home`, `power`, `voldown`, `volup`).
 
 ## API
 
 All routes require `X-VPhone-Token`:
 
-- `GET /legacy/health` — bridge/API health.
-- `GET /legacy/snapshot` — JPEG screenshot; screen dimensions are returned in
-  `X-Screen-Width` and `X-Screen-Height`.
-- `POST /legacy/command` — JSON command object; currently allows tap, swipe,
-  key, type, typeText, touch, and multiTouch.
+- `GET /legacy/health`
+- `GET /legacy/snapshot` — JPEG; dimensions in `X-Screen-Width` and
+  `X-Screen-Height` response headers.
+- `POST /legacy/command` — tap, swipe, key, type, typeText, touch, multiTouch.
 
-## Explicit limitations
+## Validation
 
-This is an initial legacy compatibility client, not feature parity with the
-modern client. The current display path is periodic JPEG snapshots rather than
-a continuous H.264 stream, so expect lower frame rate and higher bandwidth.
-The current UI sends single-finger tap/drag only. Camera forwarding, hardware
-buttons, power/home controls, and full multitouch UI are not implemented here.
-The existing host dependency still supplies the actual VM capture and input
-injection implementation.
-
-The iOS 7 target has not been built or run on an iPhone 4 in this environment.
+This target has not been built with an iOS 7 SDK or tested on physical iPhone 4
+hardware in this environment. The client-side multi-touch capture is present;
+end-to-end multi-touch depends on host support described above.
