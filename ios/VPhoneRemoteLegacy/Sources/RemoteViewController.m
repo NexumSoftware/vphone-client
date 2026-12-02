@@ -81,12 +81,17 @@
  else self.statusLabel.text=@"Camera unavailable or permission denied";
 }
 - (void)sendCameraFrame:(NSData*)jpeg camera:(NSString*)camera {
- NSString *path=[NSString stringWithFormat:@"/legacy/camera/frame?camera=%@",camera];
- NSMutableURLRequest *r=[self requestForPath:path method:@"POST"];
- r.HTTPBody=jpeg;[r setValue:@"image/jpeg" forHTTPHeaderField:@"Content-Type"];
- [NSURLConnection sendAsynchronousRequest:r queue:[NSOperationQueue mainQueue] completionHandler:^(NSURLResponse *response,NSData *data,NSError *error){
-  if(error && [self.activeCamera isEqualToString:camera])self.statusLabel.text=@"Camera LAN ingest disconnected";
- }];
+ // AVCapture invokes frameHandler on its capture queue. Read UIKit fields
+ // only on the main queue, then let NSURLConnection perform the upload.
+ dispatch_async(dispatch_get_main_queue(), ^{
+  NSString *path=[NSString stringWithFormat:@"/legacy/camera/frame?camera=%@",camera];
+  NSMutableURLRequest *r=[self requestForPath:path method:@"POST"];
+  r.HTTPBody=jpeg;
+  [r setValue:@"image/jpeg" forHTTPHeaderField:@"Content-Type"];
+  [NSURLConnection sendAsynchronousRequest:r queue:[NSOperationQueue mainQueue] completionHandler:^(NSURLResponse *response,NSData *data,NSError *error){
+   if(error && [self.activeCamera isEqualToString:camera])self.statusLabel.text=@"Camera LAN ingest disconnected";
+  }];
+ });
 }
 - (BOOL)prefersStatusBarHidden{return YES;}
 - (void)dealloc{[self.refreshTimer invalidate];[self.cameraForwarder stop];}
