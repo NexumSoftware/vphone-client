@@ -12,6 +12,8 @@ replace the modern SwiftUI target.
 - Tap/drag touch event capture, including simultaneous touch IDs in the client.
 - Home, Power, Volume Down, and Volume Up controls.
 - Commands are sent through the bridge to the existing VM Unix socket.
+- Front/back camera capture using AVFoundation, JPEG encoding, and authenticated LAN frame upload.
+- Bridge retains the latest JPEG frame per camera and exposes camera status/latest-frame endpoints.
 
 ## Current transport and host limitations
 
@@ -44,6 +46,9 @@ All routes require `X-VPhone-Token`:
 - `GET /legacy/snapshot` — JPEG; dimensions in `X-Screen-Width` and
   `X-Screen-Height` response headers.
 - `POST /legacy/command` — tap, swipe, key, type, typeText, touch, multiTouch.
+- `POST /legacy/camera/frame?camera=front|back` — authenticated JPEG ingest (512 KiB maximum).
+- `GET /legacy/camera/latest?camera=front|back` — most recently received JPEG.
+- `GET /legacy/camera/status` — per-camera sequence and freshness.
 
 ## Validation
 
