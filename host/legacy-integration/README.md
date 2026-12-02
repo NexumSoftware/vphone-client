@@ -34,8 +34,9 @@ pixels over guest vsock port 1338.
 
 In the pinned host source:
 
-1. Add `VPhoneLANCameraProducer.swift` to the `vphone-cli` target, next to
-   `VPhoneFrameProducer.swift`.
+1. Copy `VPhoneLANCameraProducer.swift` and
+   `VPhoneLANCameraMenuIntegration.swift` into `sources/vphone-cli/` so they
+   are included in the Swift package executable target.
 2. In `VPhoneCameraServer.SourceKind`, add `case lan`.
 3. Add a method to `VPhoneCameraServer`:
 
@@ -51,13 +52,13 @@ func setLANSource(frameURL: URL, token: String) {
 
 4. Add `case .lan: producer = nil` to the existing `setSource` switch
    (the explicit method above configures the producer).
-5. At VM startup, after the camera server has connected to guest vsock,
-   call `setLANSource(frameURL: URL(string:
-   "http://<MAC-LAN-IP>:8788/legacy/camera/latest?camera=back")!,
-   token: <bridge-token>)` and `startStreaming()`. Use
-   `camera=front` to select the front camera instead.
-6. Expose a host UI/setting for the URL and token rather than hard-coding
-   credentials before distributing the host build.
+5. In `VPhoneMenuCamera.swift`, immediately after adding the existing
+   Video File source item to the menu, call
+   `addLANCameraSourceItems(to: menu)`. The menu integration file adds
+   front/back actions and prompts for the Mac LAN IP and bridge token.
+6. Rebuild and relaunch the host app. In its Camera menu, select
+   **Source: iPhone Back Camera…** or **Source: iPhone Front Camera…**, enter
+   the Mac LAN IP and bridge token, then click **Start Streaming**.
 
 The camera app uploads frames only while a camera is selected. The guest
 camera stream therefore starts producing frames after the first successful
