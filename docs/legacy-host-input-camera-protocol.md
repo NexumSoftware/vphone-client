@@ -1,56 +1,42 @@
-# Legacy host integration protocol
-
-This document defines the remaining host-side contract. It is intentionally
-kept in this repository so the client and bridge wire formats stay aligned.
+# Legacy host input and camera protocol
 
 ## Multi-touch injection
 
-The legacy client posts this JSON to `POST /legacy/command`:
+The legacy iOS client posts a `multiTouch` command to
+`POST /legacy/command`, with contact IDs, phases (`down`, `move`, `up`),
+and guest-pixel coordinates. The bridge allowlists this command and forwards
+the JSON unchanged to the host Unix socket.
 
-```json
-{
-  "t": "multiTouch",
-  "screen": false,
-  "touches": [
-    { "id": 17, "phase": "down", "x": 120, "y": 240 },
-    { "id": 29, "phase": "move", "x": 260, "y": 240 },
-    { "id": 17, "phase": "up", "x": 120, "y": 240 }
-  ]
-}
-```
-
-Coordinates are guest-screen pixels (640x960 for the legacy target).
-Phases are `down`, `move`, and `up`. IDs remain stable for the lifetime
-of a finger contact. The host control socket must maintain active contacts
-by ID, apply all events in one batch, and release contacts on `up` or client
-disconnect. It must inject into the guest input system, not the Mac host UI.
-The bridge currently forwards this command unchanged; it does not emulate
-multi-touch by issuing independent taps.
+The pinned host commit
+`cb910ddb12cd1ccd0e67448acd40b2b507e3b1bd` already implements this command
+in `sources/vphone-cli/VPhoneHostControl.swift`. It parses the contact array
+and calls `VPhoneVirtualMachineView.injectMultiTouch`. That view creates one
+combined `_VZMultiTouchEvent` for simultaneous contacts, or uses the guest-HID
+multi-touch path when the guest supports it. No additional host-control
+command implementation is needed for this pinned revision. Live guest
+validation is still required.
 
 ## Camera LAN ingest
 
-The iOS 7 client captures front or back camera frames as JPEG and posts them
-to the bridge over the local network:
+The iOS client captures front/back camera frames as JPEG and uploads them to:
 
-- `POST /legacy/camera/frame?camera=front` (or `back`), body is one JPEG.
+- `POST /legacy/camera/frame?camera=front` (or `back`), one JPEG body.
 - `GET /legacy/camera/latest?camera=front` returns the latest JPEG.
-- `GET /legacy/camera/status` reports sequence, age, and size.
+- `GET /legacy/camera/status` reports frame sequence, age, and size.
 
-All routes require `X-VPhone-Token`. Frames are limited to 512 KiB and only
-the latest frame for each camera is retained in memory. This is a LAN ingest
-buffer, not yet a VM camera source.
+All routes require `X-VPhone-Token`. Frames are limited to 512 KiB; only the
+latest frame per camera is retained in memory.
 
-## Required host camera producer
+## Host camera producer
 
-A host-side producer still must consume the latest frame stream and feed the
-existing VM camera server's producer/vsock input. The producer must:
-1. Read the selected camera's latest JPEG (or poll at a bounded frame rate).
-2. Decode JPEG to pixel buffers and convert to the pixel format expected by
-   the VM camera producer protocol.
-3. Send timestamped frames through the existing producer/vsock channel.
-4. Handle camera changes, stale frames, disconnects, and guest VM shutdown.
+`host/legacy-integration/VPhoneLANCameraProducer.swift` implements the
+existing `VPhoneFrameProducer` protocol. It polls the latest JPEG endpoint,
+uses the response sequence to skip duplicates, decodes/resizes to 1280x720
+BGRA, and returns a `VPhoneCameraFrame`. The existing host
+`VPhoneCameraServer` sends those pixels to the guest over vsock port 1338.
 
-The current host executable remains a separate pinned git submodule and is
-not modified by this repository. Therefore LAN ingest is implemented here,
-but guest camera injection is not complete until that producer is integrated
-into the host executable.
+The producer source must be included in the host `vphone-cli` target and
+selected through `VPhoneCameraServer.setLANSource(frameURL:token:)`.
+The exact host target integration steps are in
+`host/legacy-integration/README.md`. The pinned submodule itself has not
+been modified by commits to this parent repository.
