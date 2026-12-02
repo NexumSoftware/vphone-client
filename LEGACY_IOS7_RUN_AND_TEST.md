@@ -12,12 +12,11 @@ You need:
 - The iPhone 4 running jailbroken iOS 7.1.2.
 - Both devices on the same trusted Wi-Fi/LAN, with client isolation disabled.
 - Node.js 18+ on the Mac.
-- Xcode and XcodeGen on the Mac.
-- An iOS toolchain capable of producing an **armv7** app with an iOS 7.1
-  deployment target. Current Xcode releases may no longer support iPhone 4's
-  armv7 architecture; if the legacy target cannot select armv7, use a
-  compatible older Xcode toolchain. This repository has not been built against
-  that toolchain here.
+- Xcode and an iOS toolchain capable of producing an **armv7** app with an
+  iOS 7.1 deployment target. Current Xcode releases may no longer support
+  iPhone 4's armv7 architecture; if the legacy target cannot select armv7,
+  use a compatible older Xcode toolchain. This repository has not been built
+  against that toolchain here.
 
 ## 1. Get the repository
 
@@ -25,19 +24,14 @@ Open GitHub Desktop and clone `NexumSoftware/vphone-client`. Make sure the
 `host/vphone-cli` submodule is initialized; it contains the existing Mac host
 application source. Open the cloned repository folder in Visual Studio Code.
 
-The VS Code tasks in `.vscode/tasks.json` run setup/build steps from the
+The VS Code tasks in `.vscode/tasks.json` run bridge setup from the
 Command Palette, so you do not need to type commands into the macOS Terminal:
 
 1. Open the VS Code Command Palette (**View → Command Palette**).
 2. Choose **Tasks: Run Task**.
 3. Select **Bridge: install dependencies** once.
 4. Repeat **Tasks: Run Task** and select **Bridge: run legacy bridge** whenever
-you want the bridge running. Leave that task active; you do not need to type
-or paste shell commands.
-   Keep that task active.
-
-If VS Code does not show the tasks, use **Tasks: Run Task** from the Command
-Palette and select the same task names.
+   you want the bridge running. Leave that task active.
 
 ## 2. Configure the bridge
 
@@ -50,19 +44,22 @@ task output. Keep the token private. Defaults:
 - Host control socket: `~/.vphone/VMs/vphone/vphone.sock`
 
 Use the Mac's Wi-Fi IPv4 address in the iPhone app. Do not use
-`localhost`/ `127.0.0.1` on the iPhone. Allow incoming TCP port 8788 in the
+`localhost` or `127.0.0.1` on the iPhone. Allow incoming TCP port 8788 in the
 Mac firewall for the private LAN.
 
 ## 3. Build and install the legacy iOS app
 
-1. In VS Code, run **Legacy iOS: generate Xcode project**.
-2. Open `ios/VPhoneRemoteLegacy/VPhoneRemoteLegacy.xcodeproj` in Xcode.
-3. Select the `VPhoneRemoteLegacy` target and a signing identity appropriate
-   for your jailbroken-device install workflow.
-4. Confirm the target architecture includes `armv7` and the deployment target
-   is iOS 7.1.
-5. Build the app and install/sign it for the iPhone 4 using your normal
-   jailbreak sideload method.
+The Xcode project is now checked into the repository. **XcodeGen is not
+required.**
+
+1. In Finder, open the cloned repository folder.
+2. Open `ios/VPhoneRemoteLegacy/VPhoneRemoteLegacy.xcodeproj`.
+3. In Xcode's project navigator, select the `VPhoneRemoteLegacy` project,
+   then its `VPhoneRemoteLegacy` target.
+4. Confirm the target architecture is `armv7` and the deployment target is
+   iOS 7.1.
+5. Select the signing configuration appropriate for your device setup, then
+   build the app.
 
 If Xcode reports that armv7 is unsupported, that Xcode version cannot build
 this target for iPhone 4. Do not substitute an arm64 build: iPhone 4 is armv7.
@@ -110,38 +107,19 @@ initializing the submodule), then make these source edits in that local
 submodule checkout:
 
 1. Copy both `VPhoneLANCameraProducer.swift` and
-   `VPhoneLANCameraMenuIntegration.swift` from
-   `host/legacy-integration/` into `host/vphone-cli/sources/vphone-cli/`.
-   Swift Package Manager only compiles files inside the target path.
+   `VPhoneLANCameraMenuIntegration.swift` from `host/legacy-integration/`
+   into `host/vphone-cli/sources/vphone-cli/`.
 2. In `VPhoneCameraServer.swift`, add `case lan` to `SourceKind`.
 3. Add `case .lan: producer = nil` to the `setSource` switch.
-4. Add this method to `VPhoneCameraServer`:
-
-```swift
-func setLANSource(frameURL: URL, token: String) {
-    let wasStreaming = timer != nil
-    if wasStreaming { stopStreaming() }
-    sourceKind = .lan
-    producer = VPhoneLANCameraProducer(frameURL: frameURL, token: token)
-    if wasStreaming, isConnected { startStreaming() }
-}
-```
-
+4. Add the documented `setLANSource(frameURL:token:)` method from
+   `host/legacy-integration/README.md` to `VPhoneCameraServer`.
 5. In `VPhoneMenuCamera.swift`, immediately after adding the existing
-   Video File source item to the menu, add this call:
-
-   `addLANCameraSourceItems(to: menu)`
-
-   The new menu integration file adds front/back menu actions and asks for
-   the Mac LAN address and bridge token. The resulting Camera menu has
-   **Source: iPhone Back Camera…** and **Source: iPhone Front Camera…**.
-   Select one, enter the Mac LAN IP and token, then click **Start Streaming**
-to send frames over guest vsock port 1338.
-
+   Video File source item to the menu, add
+   `addLANCameraSourceItems(to: menu)`.
 6. Build/install the updated host app using the host build process described
    in `host/README.md`. The VS Code tasks include **Host: setup build tools**
-   and **Host: build app**; they run those scripts from the submodule folder.
-   Stop the VM before replacing the host app, then launch it again.
+   and **Host: build app**. Stop the VM before replacing the host app, then
+   launch it again.
 
 These local host edits are not commits to the upstream host repository. Keep
 them local unless you intentionally decide to maintain a separate host fork.
@@ -153,8 +131,6 @@ them local unless you intentionally decide to maintain a separate host fork.
 3. Tap **Forward Back Camera** (or Front Camera) and allow camera access.
 4. Confirm the bridge's `GET /legacy/camera/status` response shows a
    non-null selected camera, increasing `sequence`, and a low `ageMs`.
-   You can open this endpoint in a browser only if you also provide the token
-   header; use an API client such as an HTTP client extension if needed.
 5. In the host Camera menu, choose the iPhone LAN source and enter the same
    Mac LAN IP and bridge token. Select **Start Streaming**.
 6. Open a camera-using app inside the guest VM. It should show the live image
