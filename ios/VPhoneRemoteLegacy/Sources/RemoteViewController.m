@@ -34,10 +34,11 @@
 @property(nonatomic,strong) NSTimer *refreshTimer;
 @property(nonatomic) BOOL refreshing;
 @property(nonatomic) CGSize guestSize;
+@property(nonatomic,strong) dispatch_queue_t commandQueue;
 @end
 @implementation RemoteViewController
 - (void)viewDidLoad {
- [super viewDidLoad]; self.view.backgroundColor=[UIColor colorWithWhite:.08 alpha:1];
+ [super viewDidLoad]; self.commandQueue=dispatch_queue_create("com.vphone.legacy.commands", DISPATCH_QUEUE_SERIAL); self.view.backgroundColor=[UIColor colorWithWhite:.08 alpha:1];
  NSUserDefaults*d=[NSUserDefaults standardUserDefaults];CGFloat w=self.view.bounds.size.width;
  self.hostField=[self field:@"Mac IP address" value:[d stringForKey:@"host"]?:@"192.168.1.2" y:24];
  self.portField=[self field:@"HTTP port" value:[d stringForKey:@"port"]?:@"8788" y:62];
