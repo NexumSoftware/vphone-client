@@ -68,6 +68,66 @@ export function startLegacyHttp(config: BridgeConfig): void {
         res.end(jpeg);
         return;
       }
+
+      if (req.method === "POST" && url.pathname === "/legacy/camera/frame") {
+        const camera = cameraName(url.searchParams.get("camera"));
+        if (!camera) {
+          reply(res, 400, JSON.stringify({ ok: false, error: "camera must be front or back" }));
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let size = 0;
+        for await (const chunk of req) {
+          const part = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+          size += part.length;
+          if (size > MAX_CAMERA_FRAME) {
+            reply(res, 413, JSON.stringify({ ok: false, error: "camera frame too large" }));
+            return;
+          }
+          chunks.push(part);
+        }
+        const jpeg = Buffer.concat(chunks);
+        if (jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8 ||
+            jpeg[jpeg.length - 2] !== 0xff || jpeg[jpeg.length - 1] !== 0xd9) {
+          reply(res, 415, JSON.stringify({ ok: false, error: "expected a JPEG frame" }));
+          return;
+        }
+        const sequence = (cameraSequence.get(camera) ?? 0) + 1;
+        cameraSequence.set(camera, sequence);
+        cameraFrames.set(camera, { jpeg, receivedAt: Date.now(), sequence });
+        reply(res, 202, JSON.stringify({ ok: true, camera, sequence, bytes: jpeg.length }));
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/legacy/camera/latest") {
+        const camera = cameraName(url.searchParams.get("camera"));
+        if (!camera) {
+          reply(res, 400, JSON.stringify({ ok: false, error: "camera must be front or back" }));
+          return;
+        }
+        const frame = cameraFrames.get(camera);
+        if (!frame) {
+          reply(res, 404, JSON.stringify({ ok: false, error: "no camera frame received" }));
+          return;
+        }
+        res.writeHead(200, {
+          "content-type": "image/jpeg",
+          "cache-control": "no-store",
+          "content-length": frame.jpeg.length,
+          "x-camera": camera,
+          "x-sequence": String(frame.sequence),
+          "x-received-at": String(frame.receivedAt),
+        });
+        res.end(frame.jpeg);
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/legacy/camera/status") {
+        const status = Object.fromEntries(["front", "back"].map((camera) => {
+          const frame = cameraFrames.get(camera);
+          return [camera, frame ? { sequence: frame.sequence, receivedAt: frame.receivedAt, ageMs: Date.now() - frame.receivedAt, bytes: frame.jpeg.length } : null];
+        }));
+        reply(res, 200, JSON.stringify({ ok: true, cameras: status, ingest: "LAN JPEG; awaiting host producer" }));
+        return;
+      }
       if (req.method === "POST" && url.pathname === "/legacy/command") {
         const command = await readJson(req);
         const type = command.t;
