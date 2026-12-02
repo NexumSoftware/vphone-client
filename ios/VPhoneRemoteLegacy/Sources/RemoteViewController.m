@@ -61,7 +61,14 @@
 - (void)fetchSnapshot {if(self.refreshing||!self.hostField.text.length||!self.tokenField.text.length)return;self.refreshing=YES;NSMutableURLRequest*r=[self requestForPath:@"/legacy/snapshot" method:@"GET"];dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH,0),^{NSURLResponse*response=nil;NSError*error=nil;NSData*data=[NSURLConnection sendSynchronousRequest:r returningResponse:&response error:&error];dispatch_async(dispatch_get_main_queue(),^{self.refreshing=NO;if(data.length&&[(NSHTTPURLResponse*)response statusCode]==200){UIImage*i=[UIImage imageWithData:data];if(i){self.screenView.image=i;NSDictionary*h=[(NSHTTPURLResponse*)response allHeaderFields];self.guestSize=CGSizeMake([[h objectForKey:@"X-screen-width"]doubleValue],[[h objectForKey:@"X-screen-height"]doubleValue]);self.statusLabel.text=@"Connected · LAN · JPEG refresh";}}else self.statusLabel.text=error?@"Reconnecting…":@"Bridge error · check settings";});});}
 - (CGPoint)guestPoint:(CGPoint)p {UIImage*i=self.screenView.image;if(!i)return CGPointZero;CGSize v=self.screenView.bounds.size;CGFloat s=MIN(v.width/i.size.width,v.height/i.size.height);CGFloat ox=(v.width-i.size.width*s)/2,oy=(v.height-i.size.height*s)/2;CGFloat x=MAX(0,MIN(1,(p.x-ox)/(i.size.width*s))),y=MAX(0,MIN(1,(p.y-oy)/(i.size.height*s)));return CGPointMake(x*(self.guestSize.width>0?self.guestSize.width:640),y*(self.guestSize.height>0?self.guestSize.height:960));}
 - (void)sendTouchEvents:(NSArray*)events {NSMutableArray*out=[NSMutableArray array];for(NSDictionary*e in events){CGPoint p=[self guestPoint:CGPointMake([e[@"x"]doubleValue],[e[@"y"]doubleValue])];[out addObject:@{@"id":e[@"id"],@"phase":e[@"phase"],@"x":@(p.x),@"y":@(p.y)}];} [self sendCommand:@{@"t":@"multiTouch",@"touches":out,@"screen":@NO}];}
-- (void)sendCommand:(NSDictionary*)c {NSMutableURLRequest*r=[self requestForPath:@"/legacy/command" method:@"POST"];r.HTTPBody=[NSJSONSerialization dataWithJSONObject:c options:0 error:nil];[r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{[NSURLConnection sendSynchronousRequest:r returningResponse:nil error:nil];});}
+- (void)sendCommand:(NSDictionary*)c {
+ NSMutableURLRequest*r=[self requestForPath:@"/legacy/command" method:@"POST"];
+ r.HTTPBody=[NSJSONSerialization dataWithJSONObject:c options:0 error:nil];
+ [r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+ // Keep down/move/up batches in order; concurrent requests can otherwise
+ // let an up event reach the host before an earlier move.
+ dispatch_async(self.commandQueue,^{[NSURLConnection sendSynchronousRequest:r returningResponse:nil error:nil];});
+}
 - (void)hardwareKey:(UIButton*)sender {NSArray*keys=@[@"home",@"power",@"voldown",@"volup"];[self sendCommand:@{@"t":@"key",@"name":keys[sender.tag],@"screen":@NO}];}
 - (void)startFrontCamera {[self startCameraAtPosition:AVCaptureDevicePositionFront name:@"front"];}
 - (void)startBackCamera {[self startCameraAtPosition:AVCaptureDevicePositionBack name:@"back"];}
