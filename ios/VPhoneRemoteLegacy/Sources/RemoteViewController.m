@@ -4,16 +4,19 @@
 @interface LegacyTouchView : UIImageView
 @property(nonatomic,copy) void (^touchEvent)(NSArray *events);
 @property(nonatomic,strong) NSMutableDictionary *activeTouches;
+@property(nonatomic) NSUInteger nextTouchID;
 @end
 @implementation LegacyTouchView
 - (instancetype)initWithFrame:(CGRect)frame { if((self=[super initWithFrame:frame])) self.activeTouches=[NSMutableDictionary dictionary]; return self; }
 - (NSDictionary *)eventForTouch:(UITouch *)touch phase:(NSString *)phase {
  CGPoint p=[touch locationInView:self]; NSString *key=[NSString stringWithFormat:@"%p",touch];
- return @{@"id":@([key hash]%65535),@"phase":phase,@"x":@(p.x),@"y":@(p.y)};
+ NSNumber *touchID=self.activeTouches[key];
+ if(!touchID){self.nextTouchID=(self.nextTouchID%65535)+1;touchID=@(self.nextTouchID);self.activeTouches[key]=touchID;}
+ return @{@"id":touchID,@"phase":phase,@"x":@(p.x),@"y":@(p.y)};
 }
 - (void)emit:(NSSet *)touches phase:(NSString *)phase {
  NSMutableArray *events=[NSMutableArray array];
- for(UITouch*t in touches){[events addObject:[self eventForTouch:t phase:phase]];}
+ for(UITouch*t in touches){[events addObject:[self eventForTouch:t phase:phase]]; if([phase isEqualToString:@"up"]){NSString *key=[NSString stringWithFormat:@"%p",t];[self.activeTouches removeObjectForKey:key];}}
  if(self.touchEvent&&events.count)self.touchEvent(events);
 }
 - (void)touchesBegan:(NSSet *)touches withEvent:(UIEvent *)event {[self emit:touches phase:@"down"];}
