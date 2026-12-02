@@ -2,20 +2,20 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Bridge: install dependencies",
-      "type": "shell",
-      "command": "npm",
-      "args": ["install"],
-      "options": { "cwd": "${workspaceFolder}/bridge" },
-      "problemMatcher": []
-    },
-    {
-      "label": "Bridge: run legacy bridge",
+      "label": "vPhone: Start web app on this Mac",
       "type": "shell",
       "command": "npm",
       "args": ["run", "dev"],
       "options": { "cwd": "${workspaceFolder}/bridge" },
-      "dependsOn": "Bridge: install dependencies",
+      "dependsOn": "vPhone: Install web app dependencies",
+      "problemMatcher": []
+    },
+    {
+      "label": "vPhone: Install web app dependencies",
+      "type": "shell",
+      "command": "npm",
+      "args": ["install"],
+      "options": { "cwd": "${workspaceFolder}/bridge" },
       "problemMatcher": []
     },
     {
