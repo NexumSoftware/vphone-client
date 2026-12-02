@@ -16,14 +16,6 @@
       "args": ["run", "dev"],
       "options": { "cwd": "${workspaceFolder}/bridge" },
       "dependsOn": "Bridge: install dependencies",
-      "problemMatcher": [],
-    },
-    {
-      "label": "Legacy iOS: generate Xcode project",
-      "type": "shell",
-      "command": "xcodegen",
-      "args": ["generate"],
-      "options": { "cwd": "${workspaceFolder}/ios/VPhoneRemoteLegacy" },
       "problemMatcher": []
     },
     {
