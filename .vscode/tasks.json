@@ -17,7 +17,6 @@
       "options": { "cwd": "${workspaceFolder}/bridge" },
       "dependsOn": "Bridge: install dependencies",
       "problemMatcher": [],
-      "isBackground": true
     },
     {
       "label": "Legacy iOS: generate Xcode project",
