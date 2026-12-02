@@ -21,6 +21,7 @@ targets:
         UIRequiresFullScreen: true
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        NSCameraUsageDescription: "Forward the selected iPhone camera to your local vPhone VM."
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     settings:
