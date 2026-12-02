@@ -1,0 +1,58 @@
+@host = 192.168.1.20
+@port = 8788
+@token = REPLACE_WITH_BRIDGE_TOKEN
+@base = http://{{host}}:{{port}}
+
+### Bridge health (requires a running bridge)
+GET {{base}}/legacy/health
+X-VPhone-Token: {{token}}
+
+### Camera ingest status
+GET {{base}}/legacy/camera/status
+X-VPhone-Token: {{token}}
+
+### Fetch most recent back-camera JPEG (preview supported by REST Client)
+GET {{base}}/legacy/camera/latest?camera=back
+X-VPhone-Token: {{token}}
+
+### Multi-touch test: two contacts down together
+POST {{base}}/legacy/command
+X-VPhone-Token: {{token}}
+Content-Type: application/json
+
+{
+  "t": "multiTouch",
+  "screen": false,
+  "touches": [
+    { "id": 5101, "phase": "down", "x": 260, "y": 480 },
+    { "id": 5102, "phase": "down", "x": 380, "y": 480 }
+  ]
+}
+
+### Multi-touch test: move both contacts apart
+POST {{base}}/legacy/command
+X-VPhone-Token: {{token}}
+Content-Type: application/json
+
+{
+  "t": "multiTouch",
+  "screen": false,
+  "touches": [
+    { "id": 5101, "phase": "move", "x": 160, "y": 480 },
+    { "id": 5102, "phase": "move", "x": 480, "y": 480 }
+  ]
+}
+
+### Multi-touch test: release both contacts
+POST {{base}}/legacy/command
+X-VPhone-Token: {{token}}
+Content-Type: application/json
+
+{
+  "t": "multiTouch",
+  "screen": false,
+  "touches": [
+    { "id": 5101, "phase": "up", "x": 160, "y": 480 },
+    { "id": 5102, "phase": "up", "x": 480, "y": 480 }
+  ]
+}
