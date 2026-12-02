@@ -41,7 +41,7 @@
  CGFloat bw=(w-30)/4;
  for(NSUInteger i=0;i<labels.count;i++){UIButton*b=[UIButton buttonWithType:UIButtonTypeRoundedRect];b.frame=CGRectMake(6+i*(bw+6),174,bw,30);[b setTitle:labels[i] forState:UIControlStateNormal];b.tag=i;[b addTarget:self action:@selector(hardwareKey:) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:b];}
  self.statusLabel=[[UILabel alloc]initWithFrame:CGRectMake(12,207,w-24,20)];self.statusLabel.textColor=[UIColor whiteColor];self.statusLabel.font=[UIFont systemFontOfSize:11];self.statusLabel.text=@"Disconnected";[self.view addSubview:self.statusLabel];
- self.screenView=[[LegacyTouchView alloc]initWithFrame:CGRectMake(0,230,w,self.view.bounds.size.height-230)];self.screenView.backgroundColor=[UIColor blackColor];self.screenView.contentMode=UIViewContentModeScaleAspectFit;self.screenView.userInteractionEnabled=YES;[self.view addSubview:self.screenView];
+ self.screenView=[[LegacyTouchView alloc]initWithFrame:CGRectMake(0,230,w,self.view.bounds.size.height-230)];self.screenView.backgroundColor=[UIColor blackColor];self.screenView.contentMode=UIViewContentModeScaleAspectFit;self.screenView.userInteractionEnabled=YES;self.screenView.multipleTouchEnabled=YES;[self.view addSubview:self.screenView];
  __weak typeof(self) weakSelf=self;
  self.screenView.touchEvent=^(NSArray*events){[weakSelf sendTouchEvents:events];};
 }
