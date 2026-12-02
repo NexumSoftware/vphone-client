@@ -100,10 +100,10 @@ In Xcode, open the host package at `host/vphone-cli/Package.swift` (after
 initializing the submodule), then make these source edits in that local
 submodule checkout:
 
-1. Add `host/legacy-integration/VPhoneLANCameraProducer.swift` to the
-   `sources/vphone-cli` package target. Because Swift Package Manager only
-   compiles files inside the target path, place a local copy beside
-   `VPhoneFrameProducer.swift` in `host/vphone-cli/sources/vphone-cli/`.
+1. Copy both `VPhoneLANCameraProducer.swift` and
+   `VPhoneLANCameraMenuIntegration.swift` from
+   `host/legacy-integration/` into `host/vphone-cli/sources/vphone-cli/`.
+   Swift Package Manager only compiles files inside the target path.
 2. In `VPhoneCameraServer.swift`, add `case lan` to `SourceKind`.
 3. Add `case .lan: producer = nil` to the `setSource` switch.
 4. Add this method to `VPhoneCameraServer`:
@@ -118,9 +118,13 @@ func setLANSource(frameURL: URL, token: String) {
 }
 ```
 
-5. In `VPhoneMenuCamera.swift`, add a menu item beside the existing camera
-   sources that invokes a new action. The action should ask for the bridge
-   address and token, then call:
+5. In `VPhoneMenuCamera.swift`, immediately after adding the existing
+   Video File source item to the menu, add this call:
+
+   `addLANCameraSourceItems(to: menu)`
+
+   The new menu integration file adds front/back menu actions and asks for
+   the Mac LAN address and bridge token.
 
 ```swift
 cameraServer?.setLANSource(
@@ -130,9 +134,10 @@ cameraServer?.setLANSource(
 )
 ```
 
-Use `camera=front` for the front camera. The existing Camera menu's
-**Start Streaming** item then starts the producer and sends frames over the
-existing guest vsock connection on port 1338.
+The host Camera menu then has **Source: iPhone Back Camera…** and
+**Source: iPhone Front Camera…** actions. Select one, enter the Mac LAN IP and
+token, then click **Start Streaming** to send frames over guest vsock port
+1338.
 
 6. Build/install the updated host app using the host build process described
    in `host/README.md`. The VS Code tasks include **Host: setup build tools**
