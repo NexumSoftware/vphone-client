@@ -6,6 +6,27 @@ import ImageIO
 /// LAN JPEG source for the host's existing VM camera-vsock producer.
 /// Add this file to the host vphone-cli target beside VPhoneFrameProducer.swift.
 /// The camera server then transports these BGRA frames to guest vsock port 1338.
+private final class VPhoneLANCameraFetchResult: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedData: Data?
+    private var storedSequence: String?
+    private var storedStatus = 0
+
+    func set(data: Data?, sequence: String?, status: Int) {
+        lock.lock()
+        storedData = data
+        storedSequence = sequence
+        storedStatus = status
+        lock.unlock()
+    }
+
+    func get() -> (Data?, String?, Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (storedData, storedSequence, storedStatus)
+    }
+}
+
 final class VPhoneLANCameraProducer: VPhoneFrameProducer, @unchecked Sendable {
     private let frameURL: URL
     private let token: String
@@ -33,24 +54,25 @@ final class VPhoneLANCameraProducer: VPhoneFrameProducer, @unchecked Sendable {
         request.setValue("no-cache", forHTTPHeaderField: "Cache-Control")
 
         let semaphore = DispatchSemaphore(value: 0)
-        var receivedData: Data?
-        var receivedSequence: String?
-        var responseCode = 0
+        let fetchResult = VPhoneLANCameraFetchResult()
         let task = URLSession.shared.dataTask(with: request) { data, response, _ in
-            receivedData = data
-            responseCode = (response as? HTTPURLResponse)?.statusCode ?? 0
-            receivedSequence = (response as? HTTPURLResponse)?
-                .value(forHTTPHeaderField: "X-Sequence")
+            let http = response as? HTTPURLResponse
+            fetchResult.set(
+                data: data,
+                sequence: http?.value(forHTTPHeaderField: "X-Sequence"),
+                status: http?.statusCode ?? 0
+            )
             semaphore.signal()
         }
         task.resume()
-        guard semaphore.wait(timeout: .now() + 2.0) == .success,
-              responseCode == 200,
-              let data = receivedData,
-              let sequence = receivedSequence else {
+        guard semaphore.wait(timeout: .now() + 2.0) == .success else {
             task.cancel()
             return nil
         }
+        let (receivedData, receivedSequence, responseCode) = fetchResult.get()
+        guard responseCode == 200,
+              let data = receivedData,
+              let sequence = receivedSequence else { return nil }
 
         lock.lock()
         let isNewFrame = sequence != lastSequence
