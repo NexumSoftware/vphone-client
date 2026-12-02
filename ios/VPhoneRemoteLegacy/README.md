@@ -2,6 +2,12 @@
 
 Separate Objective-C/UIKit target for iPhone 4 / iOS 7.1.2.
 
+## Open the Xcode project
+
+A native Xcode project is checked in at
+`VPhoneRemoteLegacy.xcodeproj`. Open that project directly in Xcode; XcodeGen
+is not required. The project targets armv7 and iOS 7.1.
+
 ## Implemented in this repository
 
 - Configurable Mac LAN IPv4 address, HTTP port, and bridge token.
