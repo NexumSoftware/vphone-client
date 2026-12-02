@@ -5,6 +5,15 @@ import { socketPathFor, type BridgeConfig } from "./config.js";
 const COMMANDS = new Set(["tap", "swipe", "key", "type", "typeText", "touch", "multiTouch"]);
 const MAX_BODY = 64 * 1024;
 
+const MAX_CAMERA_FRAME = 512 * 1024;
+const cameraFrames = new Map<string, { jpeg: Buffer; receivedAt: number; sequence: number }>();
+const cameraSequence = new Map<string, number>();
+
+function cameraName(value: string | null): "front" | "back" | null {
+  return value === "front" || value === "back" ? value : null;
+}
+
+
 function reply(res: ServerResponse, status: number, body: string, type = "application/json") {
   res.writeHead(status, { "content-type": type, "cache-control": "no-store", "content-length": Buffer.byteLength(body) });
   res.end(body);
