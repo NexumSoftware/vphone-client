@@ -1,4 +1,5 @@
 #import "RemoteViewController.h"
+#import "LegacyCameraForwarder.h"
 
 @interface LegacyTouchView : UIImageView
 @property(nonatomic,copy) void (^touchEvent)(NSArray *events);
@@ -25,6 +26,8 @@
 @property(nonatomic,strong) UITextField *hostField,*portField,*tokenField;
 @property(nonatomic,strong) UILabel *statusLabel;
 @property(nonatomic,strong) LegacyTouchView *screenView;
+@property(nonatomic,strong) LegacyCameraForwarder *cameraForwarder;
+@property(nonatomic,copy) NSString *activeCamera;
 @property(nonatomic,strong) NSTimer *refreshTimer;
 @property(nonatomic) BOOL refreshing;
 @property(nonatomic) CGSize guestSize;
@@ -40,8 +43,10 @@
  NSArray*labels=@[@"Home",@"Power",@"Vol −",@"Vol +"];NSArray*keys=@[@"home",@"power",@"voldown",@"volup"];
  CGFloat bw=(w-30)/4;
  for(NSUInteger i=0;i<labels.count;i++){UIButton*b=[UIButton buttonWithType:UIButtonTypeRoundedRect];b.frame=CGRectMake(6+i*(bw+6),174,bw,30);[b setTitle:labels[i] forState:UIControlStateNormal];b.tag=i;[b addTarget:self action:@selector(hardwareKey:) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:b];}
- self.statusLabel=[[UILabel alloc]initWithFrame:CGRectMake(12,207,w-24,20)];self.statusLabel.textColor=[UIColor whiteColor];self.statusLabel.font=[UIFont systemFontOfSize:11];self.statusLabel.text=@"Disconnected";[self.view addSubview:self.statusLabel];
- self.screenView=[[LegacyTouchView alloc]initWithFrame:CGRectMake(0,230,w,self.view.bounds.size.height-230)];self.screenView.backgroundColor=[UIColor blackColor];self.screenView.contentMode=UIViewContentModeScaleAspectFit;self.screenView.userInteractionEnabled=YES;self.screenView.multipleTouchEnabled=YES;[self.view addSubview:self.screenView];
+ UIButton *front=[UIButton buttonWithType:UIButtonTypeRoundedRect];front.frame=CGRectMake(8,207,(w-24)/2,28);[front setTitle:@"Forward Front Camera" forState:UIControlStateNormal];[front addTarget:self action:@selector(startFrontCamera) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:front];
+ UIButton *back=[UIButton buttonWithType:UIButtonTypeRoundedRect];back.frame=CGRectMake(16+(w-24)/2,207,(w-24)/2,28);[back setTitle:@"Forward Back Camera" forState:UIControlStateNormal];[back addTarget:self action:@selector(startBackCamera) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:back];
+ self.statusLabel=[[UILabel alloc]initWithFrame:CGRectMake(12,237,w-24,20)];self.statusLabel.textColor=[UIColor whiteColor];self.statusLabel.font=[UIFont systemFontOfSize:11];self.statusLabel.text=@"Disconnected";[self.view addSubview:self.statusLabel];
+ self.screenView=[[LegacyTouchView alloc]initWithFrame:CGRectMake(0,260,w,self.view.bounds.size.height-260)];self.screenView.backgroundColor=[UIColor blackColor];self.screenView.contentMode=UIViewContentModeScaleAspectFit;self.screenView.userInteractionEnabled=YES;self.screenView.multipleTouchEnabled=YES;[self.view addSubview:self.screenView];
  __weak typeof(self) weakSelf=self;
  self.screenView.touchEvent=^(NSArray*events){[weakSelf sendTouchEvents:events];};
 }
@@ -54,6 +59,24 @@
 - (void)sendTouchEvents:(NSArray*)events {NSMutableArray*out=[NSMutableArray array];for(NSDictionary*e in events){CGPoint p=[self guestPoint:CGPointMake([e[@"x"]doubleValue],[e[@"y"]doubleValue])];[out addObject:@{@"id":e[@"id"],@"phase":e[@"phase"],@"x":@(p.x),@"y":@(p.y)}];} [self sendCommand:@{@"t":@"multiTouch",@"touches":out,@"screen":@NO}];}
 - (void)sendCommand:(NSDictionary*)c {NSMutableURLRequest*r=[self requestForPath:@"/legacy/command" method:@"POST"];r.HTTPBody=[NSJSONSerialization dataWithJSONObject:c options:0 error:nil];[r setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{[NSURLConnection sendSynchronousRequest:r returningResponse:nil error:nil];});}
 - (void)hardwareKey:(UIButton*)sender {NSArray*keys=@[@"home",@"power",@"voldown",@"volup"];[self sendCommand:@{@"t":@"key",@"name":keys[sender.tag],@"screen":@NO}];}
+- (void)startFrontCamera {[self startCameraAtPosition:AVCaptureDevicePositionFront name:@"front"];}
+- (void)startBackCamera {[self startCameraAtPosition:AVCaptureDevicePositionBack name:@"back"];}
+- (void)startCameraAtPosition:(AVCaptureDevicePosition)position name:(NSString*)name {
+ if(!self.hostField.text.length||!self.tokenField.text.length){self.statusLabel.text=@"Enter bridge IP and token first";return;}
+ if(!self.cameraForwarder)self.cameraForwarder=[[LegacyCameraForwarder alloc]init];
+ __weak typeof(self) weakSelf=self;
+ self.cameraForwarder.frameHandler=^(NSData *jpeg){[weakSelf sendCameraFrame:jpeg camera:name];};
+ if([self.cameraForwarder startWithPosition:position]){self.activeCamera=name;self.statusLabel.text=[NSString stringWithFormat:@"Camera forwarding: %@ · LAN JPEG",name];}
+ else self.statusLabel.text=@"Camera unavailable or permission denied";
+}
+- (void)sendCameraFrame:(NSData*)jpeg camera:(NSString*)camera {
+ NSString *path=[NSString stringWithFormat:@"/legacy/camera/frame?camera=%@",camera];
+ NSMutableURLRequest *r=[self requestForPath:path method:@"POST"];
+ r.HTTPBody=jpeg;[r setValue:@"image/jpeg" forHTTPHeaderField:@"Content-Type"];
+ [NSURLConnection sendAsynchronousRequest:r queue:[NSOperationQueue mainQueue] completionHandler:^(NSURLResponse *response,NSData *data,NSError *error){
+  if(error && [self.activeCamera isEqualToString:camera])self.statusLabel.text=@"Camera LAN ingest disconnected";
+ }];
+}
 - (BOOL)prefersStatusBarHidden{return YES;}
-- (void)dealloc{[self.refreshTimer invalidate];}
+- (void)dealloc{[self.refreshTimer invalidate];[self.cameraForwarder stop];}
 @end
